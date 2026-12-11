@@ -1,0 +1,35 @@
+{
+  "name": "vendor-selection",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "node scripts/migrate.mjs && next dev",
+    "build": "node scripts/migrate.mjs && next build",
+    "start": "next start",
+    "db:migrate": "node scripts/migrate.mjs",
+    "lint": "tsc --noEmit",
+    "demo": "node scripts/demo.mjs"
+  },
+  "dependencies": {
+    "bcryptjs": "^3.0.3",
+    "clsx": "^2.1.1",
+    "jose": "^6.3.1",
+    "lucide-react": "^1.90.0",
+    "next": "^16.5.1",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "recharts": "^3.11.3"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "postcss": "^8.5.34",
+    "tailwindcss": "^4.3.5",
+    "typescript": "5.9"
+  }
+}

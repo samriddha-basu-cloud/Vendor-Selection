@@ -6,12 +6,12 @@ import { audit } from "@/lib/audit";
 export const PUT = route(async (req, ctx) => {
   const s = await orgApi(EDITORS);
   const id = Number((await ctx.params).id);
-  const rfq = await one("SELECT status FROM rfqs WHERE id=$1", [id]);
+  const rfq = await one("SELECT status FROM rfqs WHERE id=$1 AND org_id=$2", [id, s.orgId]);
   if (!rfq) throw new ApiError(404, "RFQ not found");
   if (rfq.status !== "draft") throw new ApiError(409, "Only draft RFQs can be fully edited");
   const b = await body(req);
   if (b.publish) validatePublish(b);
-  await tx((t) => writeRfq(t, id, b, s.id));
+  await tx((t) => writeRfq(t, id, b, s));
   await audit(s, b.publish ? "rfq.published" : "rfq.updated", "rfq", id, {}, id);
   return ok({ id });
 });
@@ -22,7 +22,7 @@ export const PATCH = route(async (req, ctx) => {
   const b = await body(req);
   const evalOnly = b.action === "evaluation_settings";
   const s = await orgApi(evalOnly ? ["admin", "buyer", "evaluator"] : EDITORS);
-  const rfq = await one("SELECT * FROM rfqs WHERE id=$1", [id]);
+  const rfq = await one("SELECT * FROM rfqs WHERE id=$1 AND org_id=$2", [id, s.orgId]);
   if (!rfq) throw new ApiError(404, "RFQ not found");
 
   switch (b.action) {
@@ -70,7 +70,7 @@ export const PATCH = route(async (req, ctx) => {
 export const DELETE = route(async (_req, ctx) => {
   const s = await orgApi(EDITORS);
   const id = Number((await ctx.params).id);
-  const rfq = await one("SELECT status, rfq_number FROM rfqs WHERE id=$1", [id]);
+  const rfq = await one("SELECT status, rfq_number FROM rfqs WHERE id=$1 AND org_id=$2", [id, s.orgId]);
   if (!rfq) throw new ApiError(404, "Not found");
   if (rfq.status !== "draft") throw new ApiError(409, "Only drafts can be deleted; cancel published RFQs instead");
   await q("DELETE FROM rfqs WHERE id=$1", [id]);

@@ -1,13 +1,13 @@
 import { route, body, ok, orgApi, EVALUATORS, ApiError, num } from "@/lib/api";
 import { one } from "@/lib/db";
 import { audit } from "@/lib/audit";
+import { ownRfq } from "@/lib/guards";
 
 export const POST = route(async (req, ctx) => {
   const s = await orgApi(EVALUATORS);
   const id = Number((await ctx.params).id);
   const b = await body(req);
-  const rfq = await one("SELECT status FROM rfqs WHERE id=$1", [id]);
-  if (!rfq) throw new ApiError(404, "RFQ not found");
+  const rfq = await ownRfq(s.orgId, id);
   if (["awarded", "closed", "cancelled"].includes(rfq.status)) throw new ApiError(409, "Evaluation is locked");
   const qt = await one("SELECT id FROM quotations WHERE id=$1 AND rfq_id=$2", [Number(b.quotation_id), id]);
   if (!qt) throw new ApiError(404, "Quotation not found");

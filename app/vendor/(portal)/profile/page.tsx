@@ -7,8 +7,8 @@ import ChangePassword from "@/app/(org)/settings/ChangePassword";
 export default async function VendorProfile() {
   const s = await requireVendorPage();
   const v = await one("SELECT * FROM vendors WHERE id=$1", [s.id]);
-  const cats = await q("SELECT id, name FROM equipment_categories ORDER BY name");
-  const certs = await getSetting<string[]>("certifications", []);
+  const cats = await q("SELECT id, name FROM equipment_categories WHERE org_id=$1 ORDER BY name", [s.orgId]);
+  const certs = await getSetting<string[]>(s.orgId, "certifications", []);
   const { password_hash, org_notes, ...vendor } = v!;
   return (
     <>

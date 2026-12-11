@@ -16,7 +16,7 @@ export default async function VendorRfq({ params }: { params: Promise<{ id: stri
   if (!access.ok) notFound();
   const { rfq, invite, canSubmit, reason } = access;
   if (invite && invite.status === "invited") await q("UPDATE rfq_vendors SET status='viewed', viewed_at=NOW() WHERE rfq_id=$1 AND vendor_id=$2", [id, s.id]);
-  const bundle = (await loadRfqBundle(id))!;
+  const bundle = (await loadRfqBundle(id, rfq.org_id))!;
   const quote = await one("SELECT * FROM quotations WHERE rfq_id=$1 AND vendor_id=$2", [id, s.id]);
   const [qs, qc, qt, msgs] = await Promise.all([
     quote ? q("SELECT * FROM quote_specs WHERE quotation_id=$1", [quote.id]) : Promise.resolve([]),

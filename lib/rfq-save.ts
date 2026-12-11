@@ -14,15 +14,17 @@ export function validatePublish(b: any) {
   if (missing.length) throw new ApiError(400, `Cannot publish – please provide ${missing.join(", ")}`);
 }
 
-export async function writeRfq(tx: Q, id: number | null, b: any, userId: number, rfqPrefix = "RFQ") {
+export async function writeRfq(tx: Q, id: number | null, b: any, user: { id: number; orgId: number }, rfqPrefix = "RFQ") {
+  const orgId = user.orgId;
   if (!b.title) throw new ApiError(400, "Title is required");
-  const cat = b.category_id ? (await tx("SELECT name FROM equipment_categories WHERE id=$1", [b.category_id]))[0] : null;
-  const typ = b.type_id ? (await tx("SELECT name FROM equipment_types WHERE id=$1", [b.type_id]))[0] : null;
+  const cat = b.category_id ? (await tx("SELECT name FROM equipment_categories WHERE id=$1 AND org_id=$2", [b.category_id, orgId]))[0] : null;
+  if (b.category_id && !cat) throw new ApiError(400, "Unknown equipment category");
+  const typ = b.type_id ? (await tx("SELECT name FROM equipment_types WHERE id=$1 AND org_id=$2", [b.type_id, orgId]))[0] : null;
   const cols = {
     title: b.title,
     description: b.description || null,
     category_id: b.category_id || null,
-    type_id: b.type_id || null,
+    type_id: typ ? b.type_id : null,
     category_name: cat?.name ?? null,
     type_name: typ?.name ?? null,
     quantity: num(b.quantity) ?? 1,
@@ -51,14 +53,14 @@ export async function writeRfq(tx: Q, id: number | null, b: any, userId: number,
   let rfqId = id;
   if (!rfqId) {
     const row = (await tx(
-      `INSERT INTO rfqs (rfq_number, created_by, ${keys.join(",")}) VALUES ($1, $2, ${keys.map((_, i) => `$${i + 3}`).join(",")}) RETURNING id`,
-      [`TMP-${Date.now()}-${Math.random()}`, userId, ...vals]
+      `INSERT INTO rfqs (org_id, rfq_number, created_by, ${keys.join(",")}) VALUES ($1, $2, $3, ${keys.map((_, i) => `$${i + 4}`).join(",")}) RETURNING id`,
+      [orgId, `TMP-${Date.now()}-${Math.random()}`, user.id, ...vals]
     ))[0];
     rfqId = row.id;
     const year = new Date().getFullYear();
     await tx("UPDATE rfqs SET rfq_number=$1 WHERE id=$2", [`${rfqPrefix}-${year}-${String(rfqId).padStart(4, "0")}`, rfqId]);
   } else {
-    await tx(`UPDATE rfqs SET ${keys.map((k, i) => `${k}=$${i + 1}`).join(",")}, updated_at=NOW() WHERE id=$${keys.length + 1}`, [...vals, rfqId]);
+    await tx(`UPDATE rfqs SET ${keys.map((k, i) => `${k}=$${i + 1}`).join(",")}, updated_at=NOW() WHERE id=$${keys.length + 1} AND org_id=$${keys.length + 2}`, [...vals, rfqId, orgId]);
     await tx("DELETE FROM rfq_specs WHERE rfq_id=$1", [rfqId]);
     await tx("DELETE FROM rfq_cost_heads WHERE rfq_id=$1", [rfqId]);
     await tx("DELETE FROM rfq_terms WHERE rfq_id=$1", [rfqId]);
@@ -84,7 +86,8 @@ export async function writeRfq(tx: Q, id: number | null, b: any, userId: number,
       [rfqId, t.category || "general", t.title, t.description || null, t.expected_value || null, t.response_type || "accept", t.unit || null, num(t.weight) ?? 0, !!t.mandatory, num(t.loading_percent) ?? 0, i++]
     );
   }
-  const vendorIds: number[] = (b.vendors || []).map(Number).filter(Boolean);
+  const wanted: number[] = (b.vendors || []).map(Number).filter(Boolean);
+  const vendorIds: number[] = wanted.length ? (await tx("SELECT id FROM vendors WHERE org_id=$1 AND id = ANY($2::int[])", [orgId, wanted])).map((r) => r.id) : [];
   await tx("DELETE FROM rfq_vendors WHERE rfq_id=$1 AND NOT (vendor_id = ANY($2::int[]))", [rfqId, vendorIds]);
   for (const v of vendorIds) await tx("INSERT INTO rfq_vendors (rfq_id, vendor_id) VALUES ($1,$2) ON CONFLICT DO NOTHING", [rfqId, v]);
   if (b.publish) await tx("UPDATE rfqs SET status='published', published_at=NOW() WHERE id=$1", [rfqId]);

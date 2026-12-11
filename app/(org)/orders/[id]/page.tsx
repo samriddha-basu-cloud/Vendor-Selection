@@ -12,7 +12,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
   const s = await requireOrgPage();
   const id = Number((await params).id);
   const po = await one(`SELECT p.*, v.company_name, r.rfq_number, r.estimated_budget, r.category_name, r.type_name FROM purchase_orders p
-    LEFT JOIN vendors v ON v.id=p.vendor_id LEFT JOIN rfqs r ON r.id=p.rfq_id WHERE p.id=$1`, [id]);
+    LEFT JOIN vendors v ON v.id=p.vendor_id LEFT JOIN rfqs r ON r.id=p.rfq_id WHERE p.id=$1 AND p.org_id=$2`, [id, s.orgId]);
   if (!po) notFound();
   const [events, quality] = await Promise.all([
     q("SELECT * FROM po_events WHERE po_id=$1 ORDER BY created_at DESC", [id]),

@@ -2,11 +2,11 @@ import { one } from "./db";
 
 export async function vendorRfqAccess(vendorId: number, rfqId: number) {
   const [vendor, rfq, invite] = await Promise.all([
-    one("SELECT id, status, categories, company_name FROM vendors WHERE id=$1", [vendorId]),
+    one("SELECT id, org_id, status, categories, company_name FROM vendors WHERE id=$1", [vendorId]),
     one("SELECT * FROM rfqs WHERE id=$1", [rfqId]),
     one("SELECT * FROM rfq_vendors WHERE rfq_id=$1 AND vendor_id=$2", [rfqId, vendorId]),
   ]);
-  if (!vendor || !rfq || rfq.status === "draft") return { ok: false as const };
+  if (!vendor || !rfq || rfq.status === "draft" || rfq.org_id !== vendor.org_id) return { ok: false as const };
   const inCategory = (vendor.categories || []).map(Number).includes(Number(rfq.category_id));
   const openToMe = rfq.visibility === "open" && vendor.status === "approved" && inCategory;
   if (!invite && !openToMe) return { ok: false as const };

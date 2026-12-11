@@ -11,7 +11,7 @@ import QualityForm from "@/components/QualityForm";
 export default async function VendorDetail({ params }: { params: Promise<{ id: string }> }) {
   const s = await requireOrgPage();
   const id = Number((await params).id);
-  const v = await one("SELECT * FROM vendors WHERE id=$1", [id]);
+  const v = await one("SELECT * FROM vendors WHERE id=$1 AND org_id=$2", [id, s.orgId]);
   if (!v) notFound();
   const [cats, quotes, quality, pos, snaps] = await Promise.all([
     q("SELECT id, name FROM equipment_categories WHERE id = ANY($1::int[])", [(v.categories || []).map(Number)]),
@@ -19,7 +19,7 @@ export default async function VendorDetail({ params }: { params: Promise<{ id: s
        WHERE qt.vendor_id=$1 AND qt.status <> 'draft' ORDER BY qt.submitted_at DESC NULLS LAST`, [id]),
     q("SELECT qr.*, c.name AS category FROM quality_records qr LEFT JOIN equipment_categories c ON c.id=qr.category_id WHERE qr.vendor_id=$1 ORDER BY inspected_on DESC", [id]),
     q("SELECT * FROM purchase_orders WHERE vendor_id=$1 ORDER BY created_at DESC", [id]),
-    q("SELECT id, rfq_number, awarded_at, evaluation_snapshot FROM rfqs WHERE evaluation_snapshot IS NOT NULL ORDER BY awarded_at"),
+    q("SELECT id, rfq_number, awarded_at, evaluation_snapshot FROM rfqs WHERE evaluation_snapshot IS NOT NULL AND org_id=$1 ORDER BY awarded_at", [s.orgId]),
   ]);
   const evalHistory = snaps
     .map((r) => {

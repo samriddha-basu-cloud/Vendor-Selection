@@ -1,7 +1,29 @@
 -- Vendor Selection / P2P evaluation schema (idempotent: safe to run on every deploy)
 
+CREATE TABLE IF NOT EXISTS organizations (
+  id SERIAL PRIMARY KEY,
+  name TEXT NOT NULL,
+  slug TEXT NOT NULL UNIQUE,
+  currency TEXT NOT NULL DEFAULT 'INR',
+  rfq_prefix TEXT NOT NULL DEFAULT 'RFQ',
+  po_prefix TEXT NOT NULL DEFAULT 'PO',
+  industry TEXT,
+  location TEXT,
+  is_demo BOOLEAN NOT NULL DEFAULT FALSE,
+  demo_key TEXT UNIQUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS org_settings (
+  org_id INT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+  key TEXT NOT NULL,
+  value JSONB NOT NULL,
+  PRIMARY KEY (org_id, key)
+);
+
 CREATE TABLE IF NOT EXISTS users (
   id SERIAL PRIMARY KEY,
+  org_id INT REFERENCES organizations(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
   email TEXT NOT NULL UNIQUE,
   password_hash TEXT NOT NULL,
@@ -17,7 +39,8 @@ CREATE TABLE IF NOT EXISTS settings (
 
 CREATE TABLE IF NOT EXISTS standards (
   id SERIAL PRIMARY KEY,
-  code TEXT NOT NULL UNIQUE,
+  org_id INT REFERENCES organizations(id) ON DELETE CASCADE,
+  code TEXT NOT NULL,
   title TEXT NOT NULL,
   body TEXT NOT NULL DEFAULT 'Other',          -- API | ASME | ASTM | TEMA | ISO | IEC | EN | IS | NACE | Other
   scope TEXT
@@ -25,7 +48,8 @@ CREATE TABLE IF NOT EXISTS standards (
 
 CREATE TABLE IF NOT EXISTS equipment_categories (
   id SERIAL PRIMARY KEY,
-  name TEXT NOT NULL UNIQUE,
+  org_id INT REFERENCES organizations(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
   description TEXT,
   standards JSONB NOT NULL DEFAULT '[]'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -33,6 +57,7 @@ CREATE TABLE IF NOT EXISTS equipment_categories (
 
 CREATE TABLE IF NOT EXISTS equipment_types (
   id SERIAL PRIMARY KEY,
+  org_id INT REFERENCES organizations(id) ON DELETE CASCADE,
   category_id INT NOT NULL REFERENCES equipment_categories(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
   description TEXT,
@@ -41,6 +66,7 @@ CREATE TABLE IF NOT EXISTS equipment_types (
 
 CREATE TABLE IF NOT EXISTS spec_templates (
   id SERIAL PRIMARY KEY,
+  org_id INT REFERENCES organizations(id) ON DELETE CASCADE,
   category_id INT NOT NULL REFERENCES equipment_categories(id) ON DELETE CASCADE,
   type_id INT REFERENCES equipment_types(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
@@ -57,7 +83,8 @@ CREATE TABLE IF NOT EXISTS spec_templates (
 
 CREATE TABLE IF NOT EXISTS cost_head_templates (
   id SERIAL PRIMARY KEY,
-  name TEXT NOT NULL UNIQUE,
+  org_id INT REFERENCES organizations(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
   description TEXT,
   default_weight NUMERIC NOT NULL DEFAULT 5,
   sort INT NOT NULL DEFAULT 0
@@ -65,6 +92,7 @@ CREATE TABLE IF NOT EXISTS cost_head_templates (
 
 CREATE TABLE IF NOT EXISTS term_templates (
   id SERIAL PRIMARY KEY,
+  org_id INT REFERENCES organizations(id) ON DELETE CASCADE,
   category TEXT NOT NULL DEFAULT 'general',     -- general | commercial | legal | hse
   title TEXT NOT NULL,
   description TEXT,
@@ -79,8 +107,9 @@ CREATE TABLE IF NOT EXISTS term_templates (
 
 CREATE TABLE IF NOT EXISTS vendors (
   id SERIAL PRIMARY KEY,
+  org_id INT REFERENCES organizations(id) ON DELETE CASCADE,
   company_name TEXT NOT NULL,
-  email TEXT NOT NULL UNIQUE,
+  email TEXT NOT NULL,
   password_hash TEXT NOT NULL,
   contact_person TEXT,
   phone TEXT,
@@ -104,6 +133,7 @@ CREATE TABLE IF NOT EXISTS vendors (
 
 CREATE TABLE IF NOT EXISTS rfqs (
   id SERIAL PRIMARY KEY,
+  org_id INT REFERENCES organizations(id) ON DELETE CASCADE,
   rfq_number TEXT NOT NULL UNIQUE,
   title TEXT NOT NULL,
   description TEXT,
@@ -264,6 +294,7 @@ CREATE TABLE IF NOT EXISTS rfq_messages (
 
 CREATE TABLE IF NOT EXISTS purchase_orders (
   id SERIAL PRIMARY KEY,
+  org_id INT REFERENCES organizations(id) ON DELETE CASCADE,
   po_number TEXT NOT NULL UNIQUE,
   rfq_id INT REFERENCES rfqs(id) ON DELETE SET NULL,
   quotation_id INT REFERENCES quotations(id) ON DELETE SET NULL,
@@ -293,6 +324,7 @@ CREATE TABLE IF NOT EXISTS po_events (
 
 CREATE TABLE IF NOT EXISTS quality_records (
   id SERIAL PRIMARY KEY,
+  org_id INT REFERENCES organizations(id) ON DELETE CASCADE,
   vendor_id INT NOT NULL REFERENCES vendors(id) ON DELETE CASCADE,
   po_id INT REFERENCES purchase_orders(id) ON DELETE SET NULL,
   category_id INT REFERENCES equipment_categories(id) ON DELETE SET NULL,
@@ -308,6 +340,7 @@ CREATE TABLE IF NOT EXISTS quality_records (
 
 CREATE TABLE IF NOT EXISTS audit_logs (
   id SERIAL PRIMARY KEY,
+  org_id INT REFERENCES organizations(id) ON DELETE CASCADE,
   actor_type TEXT NOT NULL,
   actor_id INT,
   actor_name TEXT,
@@ -328,3 +361,37 @@ CREATE INDEX IF NOT EXISTS idx_audit_rfq ON audit_logs(rfq_id);
 CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_quality_vendor ON quality_records(vendor_id);
 CREATE INDEX IF NOT EXISTS idx_spec_templates_cat ON spec_templates(category_id);
+
+-- ---------------------------------------------------------------------------
+-- Upgrades for databases created before multi-organization support
+-- ---------------------------------------------------------------------------
+ALTER TABLE users ADD COLUMN IF NOT EXISTS org_id INT REFERENCES organizations(id) ON DELETE CASCADE;
+ALTER TABLE standards ADD COLUMN IF NOT EXISTS org_id INT REFERENCES organizations(id) ON DELETE CASCADE;
+ALTER TABLE equipment_categories ADD COLUMN IF NOT EXISTS org_id INT REFERENCES organizations(id) ON DELETE CASCADE;
+ALTER TABLE equipment_types ADD COLUMN IF NOT EXISTS org_id INT REFERENCES organizations(id) ON DELETE CASCADE;
+ALTER TABLE spec_templates ADD COLUMN IF NOT EXISTS org_id INT REFERENCES organizations(id) ON DELETE CASCADE;
+ALTER TABLE cost_head_templates ADD COLUMN IF NOT EXISTS org_id INT REFERENCES organizations(id) ON DELETE CASCADE;
+ALTER TABLE term_templates ADD COLUMN IF NOT EXISTS org_id INT REFERENCES organizations(id) ON DELETE CASCADE;
+ALTER TABLE vendors ADD COLUMN IF NOT EXISTS org_id INT REFERENCES organizations(id) ON DELETE CASCADE;
+ALTER TABLE rfqs ADD COLUMN IF NOT EXISTS org_id INT REFERENCES organizations(id) ON DELETE CASCADE;
+ALTER TABLE purchase_orders ADD COLUMN IF NOT EXISTS org_id INT REFERENCES organizations(id) ON DELETE CASCADE;
+ALTER TABLE quality_records ADD COLUMN IF NOT EXISTS org_id INT REFERENCES organizations(id) ON DELETE CASCADE;
+ALTER TABLE audit_logs ADD COLUMN IF NOT EXISTS org_id INT REFERENCES organizations(id) ON DELETE CASCADE;
+
+ALTER TABLE equipment_categories DROP CONSTRAINT IF EXISTS equipment_categories_name_key;
+ALTER TABLE standards DROP CONSTRAINT IF EXISTS standards_code_key;
+ALTER TABLE cost_head_templates DROP CONSTRAINT IF EXISTS cost_head_templates_name_key;
+ALTER TABLE vendors DROP CONSTRAINT IF EXISTS vendors_email_key;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_categories_org_name ON equipment_categories(org_id, name);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_standards_org_code ON standards(org_id, code);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_cost_heads_org_name ON cost_head_templates(org_id, name);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_vendors_org_email ON vendors(org_id, email);
+CREATE INDEX IF NOT EXISTS idx_users_org ON users(org_id);
+CREATE INDEX IF NOT EXISTS idx_vendors_org ON vendors(org_id);
+CREATE INDEX IF NOT EXISTS idx_rfqs_org ON rfqs(org_id);
+CREATE INDEX IF NOT EXISTS idx_po_org ON purchase_orders(org_id);
+CREATE INDEX IF NOT EXISTS idx_quality_org ON quality_records(org_id);
+CREATE INDEX IF NOT EXISTS idx_audit_org ON audit_logs(org_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_categories_org ON equipment_categories(org_id);
+CREATE INDEX IF NOT EXISTS idx_spec_templates_org ON spec_templates(org_id);

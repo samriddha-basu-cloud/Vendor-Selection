@@ -6,8 +6,8 @@ import bcrypt from "bcryptjs";
 export const ORG_COOKIE = "vs_org";
 export const VENDOR_COOKIE = "vs_vendor";
 
-export type OrgSession = { kind: "org"; id: number; name: string; email: string; role: Role };
-export type VendorSession = { kind: "vendor"; id: number; name: string; email: string };
+export type OrgSession = { kind: "org"; id: number; name: string; email: string; role: Role; orgId: number; orgName: string; demo?: boolean };
+export type VendorSession = { kind: "vendor"; id: number; name: string; email: string; orgId: number; orgName?: string; demo?: boolean };
 export type Role = "admin" | "buyer" | "evaluator" | "viewer";
 
 function secret() {
@@ -45,7 +45,8 @@ async function read<T>(cookie: string, kind: string): Promise<T | null> {
   if (!token) return null;
   try {
     const { payload } = await jwtVerify(token, secret());
-    return payload.kind === kind ? (payload as unknown as T) : null;
+    if (payload.kind !== kind || typeof payload.orgId !== "number") return null;
+    return payload as unknown as T;
   } catch {
     return null;
   }

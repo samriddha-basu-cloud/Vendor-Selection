@@ -10,8 +10,8 @@ export default async function RfqList({ searchParams }: { searchParams: Promise<
   const s = await requireOrgPage();
   const sp = await searchParams;
   const status = sp.status && STATUSES.includes(sp.status) ? sp.status : "all";
-  const params: unknown[] = [];
-  const where: string[] = [];
+  const params: unknown[] = [s.orgId];
+  const where: string[] = ["r.org_id=$1"];
   if (status !== "all") { params.push(status); where.push(`r.status=$${params.length}`); }
   if (sp.q) { params.push(`%${sp.q}%`); where.push(`(r.title ILIKE $${params.length} OR r.rfq_number ILIKE $${params.length} OR r.plant_location ILIKE $${params.length})`); }
   if (sp.category) { params.push(Number(sp.category)); where.push(`r.category_id=$${params.length}`); }
@@ -20,11 +20,11 @@ export default async function RfqList({ searchParams }: { searchParams: Promise<
       `SELECT r.*, (SELECT COUNT(*)::int FROM rfq_vendors rv WHERE rv.rfq_id=r.id) AS invited,
         (SELECT COUNT(*)::int FROM quotations qt WHERE qt.rfq_id=r.id AND qt.status IN ('submitted','awarded','not_awarded')) AS bids,
         (SELECT v.company_name FROM quotations qt JOIN vendors v ON v.id=qt.vendor_id WHERE qt.id=r.awarded_quotation_id) AS awardee
-       FROM rfqs r ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY r.created_at DESC LIMIT 200`,
+       FROM rfqs r WHERE ${where.join(" AND ")} ORDER BY r.created_at DESC LIMIT 200`,
       params
     ),
-    q("SELECT id, name FROM equipment_categories ORDER BY name"),
-    q("SELECT status, COUNT(*)::int n FROM rfqs GROUP BY status"),
+    q("SELECT id, name FROM equipment_categories WHERE org_id=$1 ORDER BY name", [s.orgId]),
+    q("SELECT status, COUNT(*)::int n FROM rfqs WHERE org_id=$1 GROUP BY status", [s.orgId]),
   ]);
   const count = (k: string) => (k === "all" ? counts.reduce((a, c) => a + c.n, 0) : counts.find((c) => c.status === k)?.n ?? 0);
   return (
@@ -44,13 +44,13 @@ export default async function RfqList({ searchParams }: { searchParams: Promise<
             ))}
           </div>
         </div>
-        <form className="flex gap-2">
+        <form className="flex flex-wrap gap-2">
           <input type="hidden" name="status" value={status} />
-          <select name="category" defaultValue={sp.category || ""} className="input w-44">
+          <select name="category" defaultValue={sp.category || ""} className="input w-full sm:w-44">
             <option value="">All equipment</option>
             {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
           </select>
-          <input name="q" defaultValue={sp.q || ""} placeholder="Search title / number / plant" className="input w-48" />
+          <input name="q" defaultValue={sp.q || ""} placeholder="Search title / number / plant" className="input w-full sm:w-48" />
           <button className="btn-secondary">Filter</button>
         </form>
       </div>

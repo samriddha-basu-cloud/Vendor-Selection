@@ -1,4 +1,5 @@
 import { ApiError } from "./api";
+import { one } from "./db";
 
 export const MASTER: Record<string, { cols: string[]; json?: string[]; required: string[]; label: string }> = {
   equipment_categories: { cols: ["name", "description", "standards"], json: ["standards"], required: ["name"], label: "equipment category" },
@@ -38,4 +39,16 @@ export function pickValues(table: string, b: Record<string, unknown>, partial: b
   }
   if (!partial) for (const r of def.required) if (b[r] === undefined || b[r] === null || b[r] === "") throw new ApiError(400, `${r} is required`);
   return { cols, vals };
+}
+
+/** category_id / type_id references must belong to the caller's organization */
+export async function checkParents(orgId: number, b: Record<string, unknown>) {
+  if (b.category_id) {
+    const c = await one("SELECT id FROM equipment_categories WHERE id=$1 AND org_id=$2", [Number(b.category_id), orgId]);
+    if (!c) throw new ApiError(400, "Unknown equipment category");
+  }
+  if (b.type_id) {
+    const t = await one("SELECT id FROM equipment_types WHERE id=$1 AND org_id=$2", [Number(b.type_id), orgId]);
+    if (!t) throw new ApiError(400, "Unknown equipment type");
+  }
 }

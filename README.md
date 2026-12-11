@@ -8,12 +8,23 @@ A responsive web app (laptop and mobile) for selecting equipment vendors in chem
 
 The three scores are normalised (0–100), weighted (directly or via **AHP pairwise comparison**) and ranked. Close calls and trade-offs are handled explicitly.
 
-Two portals:
+Pages and portals:
 
-| Portal | URL | Who |
+| Page | URL | Who |
 |---|---|---|
-| Organization | `/login` → `/dashboard` | Buyers, engineers, evaluators, admins |
-| Vendor | `/vendor` (or a `vendor.` sub-domain) | Suppliers |
+| Landing page | `/` | Everyone |
+| Create an organization | `/signup` | A new buying company (its first user becomes admin) |
+| Procurement portal | `/login` → `/dashboard` | Buyers, engineers, evaluators, viewers, admins |
+| Supplier portal | `/vendor` (registration: `/vendor/register?org=<code>`) | Suppliers |
+| Case study 1 | `/case-studies/case1` (or a host ending in `-case1`) | Showcase: refinery heat exchangers, INR, weighted sum |
+| Case study 2 | `/case-studies/case2` (or a host ending in `-case2`) | Showcase: specialty-chemical pumps, USD, TOPSIS |
+| Comparison | `/why` (or a host ending in `-distinction`) | How it compares with SAP Ariba, Coupa, Blue Yonder |
+
+### Multiple organizations
+Every organization is a separate workspace with its own equipment catalog, T&C and cost-head library, vendors, RFQs, POs, inspections, audit trail and users. Roles: **admin** (everything plus users and settings), **buyer** (RFQs, awards, POs, catalog), **evaluator** (scoring, overrides, clarifications, inspections) and **viewer** (read-only). A supplier registers with each buyer separately using that buyer's link. If one email is registered with several buyers, the login asks which one to open. Set `ORG_SIGNUP_CODE` if you want to restrict who can create organizations.
+
+### Case studies (read-only demo organizations)
+On every deployment the build makes sure two fictional organizations exist: *Kaveri Refining & Petrochemicals* and *Meridian Specialty Chemicals*. Each has users for all four roles, 5–6 vendors with inspection history, and 6 RFQs across every status (draft → published → evaluation → awarded → closed, plus cancelled), with quotations, revisions, validity negotiation, overrides, clarifications, awards, POs and quality records. On the case-study pages, visitors can sign in with one click as a buyer, evaluator, admin or supplier. Those sessions are **read-only**: every write is blocked on the server. Set `DEMO_RESEED=1` for one deployment to rebuild both case studies with fresh dates.
 
 ---
 
@@ -63,10 +74,10 @@ Two portals:
 2. **Add a free Postgres database.** In the project, open **Storage → Create / Connect → Neon (Postgres) → Free plan** and connect it to the project. Vercel injects `DATABASE_URL` automatically. (Vercel Postgres is now provided through Neon in the Marketplace.)
 3. **Add an environment variable** `SESSION_SECRET` set to a long random string (Settings → Environment Variables).
 4. **Deploy, or redeploy** after connecting the DB. The build runs `scripts/migrate.mjs`, which creates all tables and seeds the catalog. It is safe to run on every deploy.
-5. Open `https://<your-app>.vercel.app/setup` to create the first **admin**. This page only works while no users exist.
-6. Share `https://<your-app>.vercel.app/vendor` with suppliers.
+5. Open `https://<your-app>.vercel.app/signup` to create your organization and admin account. Data from before multi-organization support is moved into a default organization automatically.
+6. Share `https://<your-app>.vercel.app/vendor/register?org=<your-code>` with suppliers. The code is shown under Settings.
 
-**Vendor sub-domain (optional).** Add a domain such as `vendor.yourcompany.com` to the same Vercel project. Any host starting with `vendor.`, or the exact host in the `VENDOR_HOST` env var, is served the vendor portal at `/`.
+**Showcase sub-domains.** Add extra domains to the same Vercel project (Settings → Domains), for example `<app>-case1.vercel.app`, `<app>-case2.vercel.app` and `<app>-distinction.vercel.app`. Any host whose first label is `case1`, `case2` or `distinction`, or ends with `-case1`, `-case2` or `-distinction`, opens that page at `/`. A host starting with `vendor.`, ending with `-suppliers`, or matching `VENDOR_HOST` serves the supplier portal.
 
 ## Run locally
 

@@ -6,9 +6,9 @@ import { BarsChart } from "@/components/charts";
 import { money, date, stageLabel, PO_STAGES, compact } from "@/lib/format";
 
 export default async function OrdersPage() {
-  await requireOrgPage();
+  const s = await requireOrgPage();
   const rows = await q(`SELECT p.*, v.company_name, r.rfq_number, r.category_name FROM purchase_orders p
-    LEFT JOIN vendors v ON v.id=p.vendor_id LEFT JOIN rfqs r ON r.id=p.rfq_id ORDER BY p.created_at DESC`);
+    LEFT JOIN vendors v ON v.id=p.vendor_id LEFT JOIN rfqs r ON r.id=p.rfq_id WHERE p.org_id=$1 ORDER BY p.created_at DESC`, [s.orgId]);
   const today = new Date(new Date().toDateString());
   const late = rows.filter((p) => p.expected_delivery && !p.delivered_on && new Date(p.expected_delivery) < today && !["commissioned", "closed"].includes(p.status));
   const byStage = PO_STAGES.filter((s) => s.key !== "closed").map((s) => ({ stage: s.label.split(" (")[0], count: rows.filter((p) => p.status === s.key).length }));

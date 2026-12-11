@@ -17,7 +17,7 @@ export default async function RfqDetail({ params, searchParams }: { params: Prom
   const s = await requireOrgPage();
   const { id } = await params;
   const tab = (await searchParams).tab || "overview";
-  const ev = await runEvaluation(Number(id));
+  const ev = await runEvaluation(Number(id), s.orgId);
   if (!ev) notFound();
   const { bundle, result } = ev;
   const { rfq, specs, heads, terms } = bundle;
@@ -29,7 +29,7 @@ export default async function RfqDetail({ params, searchParams }: { params: Prom
        WHERE rv.rfq_id=$1 ORDER BY v.company_name`, [rfq.id]),
     q(`SELECT qt.*, v.company_name FROM quotations qt JOIN vendors v ON v.id=qt.vendor_id WHERE qt.rfq_id=$1 AND qt.status <> 'draft' ORDER BY qt.total_amount NULLS LAST`, [rfq.id]),
     q(`SELECT m.*, v.company_name AS vendor_name FROM rfq_messages m LEFT JOIN vendors v ON v.id=m.vendor_id WHERE m.rfq_id=$1 ORDER BY m.created_at`, [rfq.id]),
-    q("SELECT * FROM audit_logs WHERE rfq_id=$1 ORDER BY created_at DESC LIMIT 100", [rfq.id]),
+    q("SELECT * FROM audit_logs WHERE rfq_id=$1 AND org_id=$2 ORDER BY created_at DESC LIMIT 100", [rfq.id, s.orgId]),
     one("SELECT * FROM purchase_orders WHERE rfq_id=$1 ORDER BY id DESC LIMIT 1", [rfq.id]),
   ]);
   const ids = allQuotes.map((x) => x.id);
@@ -42,9 +42,9 @@ export default async function RfqDetail({ params, searchParams }: { params: Prom
       ])
     : [[], [], [], []];
   const candidates = await q(
-    `SELECT id, company_name FROM vendors WHERE status='approved' AND id NOT IN (SELECT vendor_id FROM rfq_vendors WHERE rfq_id=$1)
+    `SELECT id, company_name FROM vendors WHERE status='approved' AND org_id=$3 AND id NOT IN (SELECT vendor_id FROM rfq_vendors WHERE rfq_id=$1)
      AND ($2::int IS NULL OR categories @> to_jsonb($2::int) OR jsonb_array_length(categories)=0) ORDER BY company_name`,
-    [rfq.id, rfq.category_id]
+    [rfq.id, rfq.category_id, s.orgId]
   );
 
   const tabs = [

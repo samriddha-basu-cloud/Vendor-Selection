@@ -13,6 +13,8 @@ export function OrgForm({ initial, disabled }: { initial: any; disabled: boolean
         <Field label="Default currency"><select className="input" disabled={disabled} value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value })}>{["INR", "USD", "EUR", "GBP", "AED", "SAR", "SGD"].map((c) => <option key={c}>{c}</option>)}</select></Field>
         <Field label="RFQ number prefix"><input className="input" disabled={disabled} value={f.rfqPrefix} onChange={(e) => setF({ ...f, rfqPrefix: e.target.value })} /></Field>
         <Field label="PO number prefix"><input className="input" disabled={disabled} value={f.poPrefix} onChange={(e) => setF({ ...f, poPrefix: e.target.value })} /></Field>
+        <Field label="Industry"><input className="input" disabled={disabled} value={f.industry || ""} onChange={(e) => setF({ ...f, industry: e.target.value })} placeholder="e.g. Refinery & petrochemicals" /></Field>
+        <Field label="Location"><input className="input" disabled={disabled} value={f.location || ""} onChange={(e) => setF({ ...f, location: e.target.value })} /></Field>
       </div>
       <Alert error={error} message={message} />
       {!disabled && <button className="btn-primary" disabled={busy} onClick={() => run(() => api("/api/settings", "PUT", { key: "organization", value: f }), { success: "Saved" })}>Save</button>}

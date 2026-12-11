@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, Alert, Field } from "@/components/client";
 
-export default function RegisterForm({ categories, certifications }: { categories: any[]; certifications: string[] }) {
+export default function RegisterForm({ categories, certifications, org }: { categories: any[]; certifications: string[]; org: string }) {
   const router = useRouter();
   const [f, setF] = useState<any>({ categories: [], certifications: [] });
   const [busy, setBusy] = useState(false);
@@ -12,7 +12,7 @@ export default function RegisterForm({ categories, certifications }: { categorie
   return (
     <form className="space-y-3" onSubmit={async (e) => {
       e.preventDefault(); setBusy(true); setError(null);
-      try { await api("/api/vendor-auth/register", "POST", f); router.push("/vendor/profile"); router.refresh(); } catch (err: any) { setError(err.message); setBusy(false); }
+      try { await api("/api/vendor-auth/register", "POST", { ...f, org }); router.push("/vendor/profile"); router.refresh(); } catch (err: any) { setError(err.message); setBusy(false); }
     }}>
       <Field label="Company name *"><input className="input" required value={f.company_name || ""} onChange={(e) => setF({ ...f, company_name: e.target.value })} /></Field>
       <div className="grid gap-3 sm:grid-cols-2">

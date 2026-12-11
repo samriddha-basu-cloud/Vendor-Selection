@@ -2,9 +2,9 @@ import { q, one } from "./db";
 import { ApiError } from "./api";
 import { PO_STAGES } from "./format";
 
-export async function addPoEvent(poId: number, b: any, actor: { type: "org" | "vendor"; name: string }) {
-  const po = await one("SELECT * FROM purchase_orders WHERE id=$1", [poId]);
-  if (!po) throw new ApiError(404, "Purchase order not found");
+export async function addPoEvent(poId: number, b: any, actor: { type: "org" | "vendor"; name: string; orgId: number; vendorId?: number }) {
+  const po = await one("SELECT * FROM purchase_orders WHERE id=$1 AND org_id=$2", [poId, actor.orgId]);
+  if (!po || (actor.vendorId && po.vendor_id !== actor.vendorId)) throw new ApiError(404, "Purchase order not found");
   const stage = b.status ? PO_STAGES.find((s) => s.key === b.status) : null;
   if (b.status && !stage) throw new ApiError(400, "Unknown stage");
   if (actor.type === "vendor" && b.status && ["commissioned", "closed"].includes(b.status)) throw new ApiError(403, "Only the purchaser can mark commissioning or closure");

@@ -78,7 +78,15 @@ export async function tx<T>(fn: (q: Querier) => Promise<T>): Promise<T> {
   return (await handle()).tx(fn);
 }
 
-export async function getSetting<T = any>(key: string, fallback: T): Promise<T> {
-  const row = await one<{ value: T }>("SELECT value FROM settings WHERE key=$1", [key]);
+export async function getSetting<T = any>(orgId: number, key: string, fallback: T): Promise<T> {
+  const row = await one<{ value: T }>("SELECT value FROM org_settings WHERE org_id=$1 AND key=$2", [orgId, key]);
   return row ? row.value : fallback;
+}
+
+export type Org = { id: number; name: string; slug: string; currency: string; rfq_prefix: string; po_prefix: string; industry: string | null; location: string | null; is_demo: boolean; demo_key: string | null };
+
+export async function getOrg(orgId: number): Promise<Org> {
+  const row = await one<Org>("SELECT * FROM organizations WHERE id=$1", [orgId]);
+  if (!row) throw new Error("Organization not found");
+  return row;
 }

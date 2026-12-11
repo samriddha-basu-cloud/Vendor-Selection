@@ -6,12 +6,12 @@ import { LinesChart, BarsChart, DonutChart } from "@/components/charts";
 import { money, compact, date } from "@/lib/format";
 
 export default async function Analytics({ searchParams }: { searchParams: Promise<{ category?: string }> }) {
-  await requireOrgPage();
+  const s = await requireOrgPage();
   const sp = await searchParams;
   const cat = sp.category ? Number(sp.category) : null;
-  const cats = await q("SELECT id, name FROM equipment_categories ORDER BY name");
-  const catFilter = cat ? "AND r.category_id = $1" : "";
-  const p = cat ? [cat] : [];
+  const cats = await q("SELECT id, name FROM equipment_categories WHERE org_id=$1 ORDER BY name", [s.orgId]);
+  const catFilter = cat ? "AND r.category_id = $2" : "";
+  const p: unknown[] = cat ? [s.orgId, cat] : [s.orgId];
   const [rfqStats, vendorBoard, qualityDist, recentQuality, typical] = await Promise.all([
     q(
       `SELECT r.id, r.rfq_number, r.title, r.category_name, r.type_name, r.quantity, r.currency, r.estimated_budget, r.status,
@@ -22,31 +22,32 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
          (SELECT MAX(total_amount)::float FROM quotations qt WHERE qt.rfq_id=r.id AND qt.status IN ('submitted','awarded','not_awarded')) AS max_quote,
          po.amount::float AS awarded, v.company_name AS awardee
        FROM rfqs r LEFT JOIN purchase_orders po ON po.rfq_id=r.id LEFT JOIN vendors v ON v.id=po.vendor_id
-       WHERE r.status <> 'draft' ${catFilter} ORDER BY dt`,
+       WHERE r.org_id=$1 AND r.status <> 'draft' ${catFilter} ORDER BY dt`,
       p
     ),
     q(
       `SELECT v.id, v.company_name, v.status,
         COUNT(DISTINCT qt.id) FILTER (WHERE qt.status IN ('submitted','awarded','not_awarded'))::int AS bids,
         COUNT(DISTINCT qt.id) FILTER (WHERE qt.status='awarded')::int AS wins,
-        (SELECT AVG(score)::float FROM quality_records qr WHERE qr.vendor_id=v.id ${cat ? "AND qr.category_id=$1" : ""}) AS quality,
-        (SELECT COALESCE(SUM(ncr_count),0)::int FROM quality_records qr WHERE qr.vendor_id=v.id ${cat ? "AND qr.category_id=$1" : ""}) AS ncrs,
-        (SELECT COALESCE(SUM(amount),0)::float FROM purchase_orders po WHERE po.vendor_id=v.id ${cat ? "AND po.category_id=$1" : ""}) AS po_value,
-        (SELECT COUNT(*)::int FROM purchase_orders po WHERE po.vendor_id=v.id AND po.delivered_on IS NOT NULL AND po.expected_delivery IS NOT NULL ${cat ? "AND po.category_id=$1" : ""}) AS delivered,
-        (SELECT COUNT(*)::int FROM purchase_orders po WHERE po.vendor_id=v.id AND po.delivered_on <= po.expected_delivery ${cat ? "AND po.category_id=$1" : ""}) AS on_time,
+        (SELECT AVG(score)::float FROM quality_records qr WHERE qr.vendor_id=v.id ${cat ? "AND qr.category_id=$2" : ""}) AS quality,
+        (SELECT COALESCE(SUM(ncr_count),0)::int FROM quality_records qr WHERE qr.vendor_id=v.id ${cat ? "AND qr.category_id=$2" : ""}) AS ncrs,
+        (SELECT COALESCE(SUM(amount),0)::float FROM purchase_orders po WHERE po.vendor_id=v.id ${cat ? "AND po.category_id=$2" : ""}) AS po_value,
+        (SELECT COUNT(*)::int FROM purchase_orders po WHERE po.vendor_id=v.id AND po.delivered_on IS NOT NULL AND po.expected_delivery IS NOT NULL ${cat ? "AND po.category_id=$2" : ""}) AS delivered,
+        (SELECT COUNT(*)::int FROM purchase_orders po WHERE po.vendor_id=v.id AND po.delivered_on <= po.expected_delivery ${cat ? "AND po.category_id=$2" : ""}) AS on_time,
         AVG(qt.delivery_weeks)::float AS avg_delivery
        FROM vendors v LEFT JOIN quotations qt ON qt.vendor_id=v.id
-         ${cat ? "AND qt.rfq_id IN (SELECT id FROM rfqs WHERE category_id=$1)" : ""}
+         ${cat ? "AND qt.rfq_id IN (SELECT id FROM rfqs WHERE category_id=$2)" : ""}
+       WHERE v.org_id=$1
        GROUP BY v.id HAVING COUNT(qt.id) > 0 OR (SELECT COUNT(*) FROM quality_records qr WHERE qr.vendor_id=v.id) > 0
        ORDER BY wins DESC, bids DESC`,
       p
     ),
-    q(`SELECT result AS name, COUNT(*)::int AS value FROM quality_records qr ${cat ? "WHERE qr.category_id=$1" : ""} GROUP BY result`, p),
-    q(`SELECT qr.*, v.company_name, c.name AS category FROM quality_records qr JOIN vendors v ON v.id=qr.vendor_id LEFT JOIN equipment_categories c ON c.id=qr.category_id ${cat ? "WHERE qr.category_id=$1" : ""} ORDER BY inspected_on DESC LIMIT 10`, p),
+    q(`SELECT result AS name, COUNT(*)::int AS value FROM quality_records qr WHERE qr.org_id=$1 ${cat ? "AND qr.category_id=$2" : ""} GROUP BY result`, p),
+    q(`SELECT qr.*, v.company_name, c.name AS category FROM quality_records qr JOIN vendors v ON v.id=qr.vendor_id LEFT JOIN equipment_categories c ON c.id=qr.category_id WHERE qr.org_id=$1 ${cat ? "AND qr.category_id=$2" : ""} ORDER BY inspected_on DESC LIMIT 10`, p),
     q(
       `SELECT AVG(qt.delivery_weeks)::float AS weeks, MIN(qt.total_amount / NULLIF(r.quantity,0))::float AS unit_min,
         AVG(qt.total_amount / NULLIF(r.quantity,0))::float AS unit_avg, MAX(qt.total_amount / NULLIF(r.quantity,0))::float AS unit_max, COUNT(*)::int AS n
-       FROM quotations qt JOIN rfqs r ON r.id=qt.rfq_id WHERE qt.status IN ('submitted','awarded','not_awarded') ${catFilter}`,
+       FROM quotations qt JOIN rfqs r ON r.id=qt.rfq_id WHERE r.org_id=$1 AND qt.status IN ('submitted','awarded','not_awarded') ${catFilter}`,
       p
     ),
   ]);
@@ -63,8 +64,8 @@ export default async function Analytics({ searchParams }: { searchParams: Promis
         title="History & analytics"
         subtitle="Past prices, awards, quality checks and vendor performance – your reference for future purchases"
         actions={
-          <form className="flex gap-2">
-            <select name="category" defaultValue={sp.category || ""} className="input w-56">
+          <form className="flex flex-wrap gap-2">
+            <select name="category" defaultValue={sp.category || ""} className="input w-full sm:w-56">
               <option value="">All equipment categories</option>
               {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>

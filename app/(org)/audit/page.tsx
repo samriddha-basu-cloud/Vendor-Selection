@@ -5,21 +5,21 @@ import { PageHeader, Badge } from "@/components/ui";
 import { dateTime } from "@/lib/format";
 
 export default async function AuditPage({ searchParams }: { searchParams: Promise<{ actor?: string; q?: string; page?: string }> }) {
-  await requireOrgPage();
+  const s = await requireOrgPage();
   const sp = await searchParams;
   const page = Math.max(1, Number(sp.page) || 1);
-  const params: unknown[] = [];
-  const where: string[] = [];
+  const params: unknown[] = [s.orgId];
+  const where: string[] = ["org_id=$1"];
   if (sp.actor === "org" || sp.actor === "vendor") { params.push(sp.actor); where.push(`actor_type=$${params.length}`); }
   if (sp.q) { params.push(`%${sp.q}%`); where.push(`(action ILIKE $${params.length} OR actor_name ILIKE $${params.length} OR entity ILIKE $${params.length})`); }
   params.push(100, (page - 1) * 100);
-  const rows = await q(`SELECT * FROM audit_logs ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY created_at DESC LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
+  const rows = await q(`SELECT * FROM audit_logs WHERE ${where.join(" AND ")} ORDER BY created_at DESC LIMIT $${params.length - 1} OFFSET $${params.length}`, params);
   return (
     <>
       <PageHeader title="Audit trail" subtitle="Every action by your team and by vendors is recorded and cannot be edited." actions={
-        <form className="flex gap-2">
-          <select name="actor" defaultValue={sp.actor || ""} className="input w-36"><option value="">All actors</option><option value="org">Organization</option><option value="vendor">Vendors</option></select>
-          <input name="q" defaultValue={sp.q || ""} placeholder="Search" className="input w-40" />
+        <form className="flex flex-wrap gap-2">
+          <select name="actor" defaultValue={sp.actor || ""} className="input w-full sm:w-36"><option value="">All actors</option><option value="org">Organization</option><option value="vendor">Vendors</option></select>
+          <input name="q" defaultValue={sp.q || ""} placeholder="Search" className="input w-full sm:w-40" />
           <button className="btn-secondary">Filter</button>
         </form>
       } />

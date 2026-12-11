@@ -27,7 +27,7 @@ const log = (...a) => console.log("•", ...a);
 const days = (n) => new Date(Date.now() + n * 86400000).toISOString();
 
 async function main() {
-  try { await org("/api/auth/setup", "POST", { name: "Demo Admin", orgName: "Demo Petrochemicals Ltd.", ...ADMIN }); log("admin created"); }
+  try { await org("/api/orgs/signup", "POST", { name: "Demo Admin", orgName: "Demo Petrochemicals Ltd.", currency: "INR", ...ADMIN }); log("organization + admin created"); }
   catch { await org("/api/auth/login", "POST", ADMIN); log("admin logged in"); }
   const cat = await org("/api/catalog");
   const he = cat.categories.find((c) => c.name.startsWith("Shell & Tube"));

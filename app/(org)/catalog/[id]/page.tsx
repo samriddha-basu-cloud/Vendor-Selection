@@ -9,7 +9,7 @@ import DeleteCategory from "./DeleteCategory";
 export default async function CategoryPage({ params }: { params: Promise<{ id: string }> }) {
   const s = await requireOrgPage();
   const { id } = await params;
-  const cat = await one("SELECT * FROM equipment_categories WHERE id=$1", [Number(id)]);
+  const cat = await one("SELECT * FROM equipment_categories WHERE id=$1 AND org_id=$2", [Number(id), s.orgId]);
   if (!cat) notFound();
   const [types, specs] = await Promise.all([
     q("SELECT * FROM equipment_types WHERE category_id=$1 ORDER BY id", [cat.id]),

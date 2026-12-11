@@ -11,10 +11,10 @@ export default async function CatalogPage() {
     q(`SELECT c.*, (SELECT COUNT(*)::int FROM equipment_types t WHERE t.category_id=c.id) AS types,
         (SELECT COUNT(*)::int FROM spec_templates st WHERE st.category_id=c.id) AS specs,
         (SELECT COUNT(*)::int FROM rfqs r WHERE r.category_id=c.id) AS rfqs
-       FROM equipment_categories c ORDER BY c.name`),
-    q("SELECT * FROM standards ORDER BY body, code"),
+       FROM equipment_categories c WHERE c.org_id=$1 ORDER BY c.name`, [s.orgId]),
+    q("SELECT * FROM standards WHERE org_id=$1 ORDER BY body, code", [s.orgId]),
   ]);
-  const certs = await getSetting<string[]>("certifications", []);
+  const certs = await getSetting<string[]>(s.orgId, "certifications", []);
   const editable = can.edit(s.role);
   return (
     <>
@@ -22,7 +22,7 @@ export default async function CatalogPage() {
       <Card title={`Equipment categories (${cats.length})`} className="mb-4">
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {cats.map((c) => (
-            <Link key={c.id} href={`/catalog/${c.id}`} className="rounded-xl border border-slate-200 p-4 transition hover:border-brand-500 hover:shadow-sm">
+            <Link key={c.id} href={`/catalog/${c.id}`} className="min-w-0 rounded-xl border border-slate-200 p-4 transition hover:border-brand-500 hover:shadow-sm">
               <div className="font-medium text-ink">{c.name}</div>
               <div className="mt-1 line-clamp-2 text-xs text-slate-500">{c.description}</div>
               <div className="mt-3 flex flex-wrap gap-1.5">

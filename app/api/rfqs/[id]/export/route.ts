@@ -8,9 +8,9 @@ const esc = (v: unknown) => {
 };
 
 export const GET = route(async (_req, ctx) => {
-  await orgApi();
+  const s = await orgApi();
   const id = Number((await ctx.params).id);
-  const ev = await runEvaluation(id);
+  const ev = await runEvaluation(id, s.orgId);
   if (!ev) throw new ApiError(404, "Not found");
   const { rfq, specs, heads, terms } = ev.bundle;
   const res = ev.result.results;

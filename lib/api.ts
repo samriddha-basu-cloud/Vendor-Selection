@@ -13,9 +13,21 @@ export function ok(data: unknown = { ok: true }, status = 200) {
 
 type Ctx = { params: Promise<Record<string, string>> };
 
+const DEMO_WRITABLE = ["/api/auth/login", "/api/auth/logout", "/api/vendor-auth/login", "/api/vendor-auth/logout", "/api/demo/"];
+
+/** Case-study (demo) sessions are read-only: block every write except signing in/out. */
+async function demoGuard(req: Request) {
+  if (req.method === "GET" || req.method === "HEAD") return;
+  const path = new URL(req.url).pathname;
+  if (DEMO_WRITABLE.some((p) => path.startsWith(p))) return;
+  const s = path.startsWith("/api/vendor/") ? await getVendorSession() : await getOrgSession();
+  if (s?.demo) throw new ApiError(403, "This is a read-only case-study demo – changes are disabled. Create your own organization to try this for real.");
+}
+
 export function route<C extends Ctx = Ctx>(fn: (req: Request, ctx: C) => Promise<Response>) {
   return async (req: Request, ctx: C) => {
     try {
+      await demoGuard(req);
       return await fn(req, ctx);
     } catch (e: any) {
       if (e instanceof ApiError) return NextResponse.json({ error: e.message }, { status: e.status });

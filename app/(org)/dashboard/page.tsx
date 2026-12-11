@@ -1,42 +1,43 @@
 import Link from "next/link";
 import { FileText, Users, Truck, IndianRupee, Timer, TrendingDown, Inbox, AlertTriangle } from "lucide-react";
-import { q, one, getSetting } from "@/lib/db";
+import { q, one, getOrg } from "@/lib/db";
 import { requireOrgPage } from "@/lib/auth";
 import { PageHeader, Card, Stat, StatusBadge, Empty, Badge, Progress } from "@/components/ui";
 import { DonutChart, BarsChart, LinesChart } from "@/components/charts";
 import { money, compact, date, dateTime, stageLabel } from "@/lib/format";
 
 export default async function Dashboard() {
-  await requireOrgPage();
-  const org = await getSetting<{ currency?: string }>("organization", {});
+  const s = await requireOrgPage();
+  const org = await getOrg(s.orgId);
   const cur = org.currency || "INR";
+  const O = [s.orgId];
   const [byStatus, kpi, spend, monthly, deadlines, expiring, pendingVendors, recent, openPos] = await Promise.all([
-    q("SELECT status, COUNT(*)::int AS n FROM rfqs GROUP BY status"),
+    q("SELECT status, COUNT(*)::int AS n FROM rfqs WHERE org_id=$1 GROUP BY status", O),
     one(`SELECT
-      (SELECT COUNT(*)::int FROM rfqs WHERE status IN ('published','evaluation')) AS active_rfqs,
-      (SELECT COUNT(*)::int FROM quotations WHERE status IN ('submitted','awarded','not_awarded')) AS quotes,
-      (SELECT COUNT(*)::int FROM vendors WHERE status='approved') AS vendors_ok,
-      (SELECT COUNT(*)::int FROM vendors WHERE status='pending') AS vendors_pending,
-      (SELECT COUNT(*)::int FROM purchase_orders WHERE status NOT IN ('commissioned','closed')) AS open_pos,
-      (SELECT COALESCE(SUM(amount),0)::float FROM purchase_orders) AS awarded_value,
-      (SELECT COALESCE(SUM(r.estimated_budget - p.amount),0)::float FROM purchase_orders p JOIN rfqs r ON r.id=p.rfq_id WHERE r.estimated_budget IS NOT NULL) AS savings,
-      (SELECT COALESCE(SUM(r.estimated_budget),0)::float FROM purchase_orders p JOIN rfqs r ON r.id=p.rfq_id WHERE r.estimated_budget IS NOT NULL) AS budget_base,
-      (SELECT AVG(EXTRACT(EPOCH FROM (awarded_at - published_at))/86400)::float FROM rfqs WHERE awarded_at IS NOT NULL AND published_at IS NOT NULL) AS cycle_days`),
-    q(`SELECT COALESCE(r.category_name,'Other') AS name, SUM(p.amount)::float AS value FROM purchase_orders p LEFT JOIN rfqs r ON r.id=p.rfq_id GROUP BY 1 ORDER BY 2 DESC LIMIT 8`),
+      (SELECT COUNT(*)::int FROM rfqs WHERE org_id=$1 AND status IN ('published','evaluation')) AS active_rfqs,
+      (SELECT COUNT(*)::int FROM quotations qt JOIN rfqs r ON r.id=qt.rfq_id WHERE r.org_id=$1 AND qt.status IN ('submitted','awarded','not_awarded')) AS quotes,
+      (SELECT COUNT(*)::int FROM vendors WHERE org_id=$1 AND status='approved') AS vendors_ok,
+      (SELECT COUNT(*)::int FROM vendors WHERE org_id=$1 AND status='pending') AS vendors_pending,
+      (SELECT COUNT(*)::int FROM purchase_orders WHERE org_id=$1 AND status NOT IN ('commissioned','closed')) AS open_pos,
+      (SELECT COALESCE(SUM(amount),0)::float FROM purchase_orders WHERE org_id=$1) AS awarded_value,
+      (SELECT COALESCE(SUM(r.estimated_budget - p.amount),0)::float FROM purchase_orders p JOIN rfqs r ON r.id=p.rfq_id WHERE p.org_id=$1 AND r.estimated_budget IS NOT NULL) AS savings,
+      (SELECT COALESCE(SUM(r.estimated_budget),0)::float FROM purchase_orders p JOIN rfqs r ON r.id=p.rfq_id WHERE p.org_id=$1 AND r.estimated_budget IS NOT NULL) AS budget_base,
+      (SELECT AVG(EXTRACT(EPOCH FROM (awarded_at - published_at))/86400)::float FROM rfqs WHERE org_id=$1 AND awarded_at IS NOT NULL AND published_at IS NOT NULL) AS cycle_days`, O),
+    q(`SELECT COALESCE(r.category_name,'Other') AS name, SUM(p.amount)::float AS value FROM purchase_orders p LEFT JOIN rfqs r ON r.id=p.rfq_id WHERE p.org_id=$1 GROUP BY 1 ORDER BY 2 DESC LIMIT 8`, O),
     q(`SELECT to_char(date_trunc('month', p.created_at),'Mon YY') AS month, date_trunc('month', p.created_at) AS m, SUM(p.amount)::float AS awarded, COALESCE(SUM(r.estimated_budget),0)::float AS budget
-       FROM purchase_orders p LEFT JOIN rfqs r ON r.id=p.rfq_id WHERE p.created_at > NOW() - INTERVAL '12 months' GROUP BY 1,2 ORDER BY 2`),
-    q(`SELECT r.id, r.rfq_number, r.title, r.bid_due_date,
+       FROM purchase_orders p LEFT JOIN rfqs r ON r.id=p.rfq_id WHERE p.org_id=$1 AND p.created_at > NOW() - INTERVAL '15 months' GROUP BY 1,2 ORDER BY 2`, O),
+    q(`SELECT r.id, r.rfq_number, r.title, r.bid_due_date, r.visibility,
         (SELECT COUNT(*)::int FROM rfq_vendors rv WHERE rv.rfq_id=r.id) AS invited,
         (SELECT COUNT(*)::int FROM quotations qt WHERE qt.rfq_id=r.id AND qt.status='submitted') AS submitted
-       FROM rfqs r WHERE r.status='published' ORDER BY r.bid_due_date NULLS LAST LIMIT 6`),
+       FROM rfqs r WHERE r.org_id=$1 AND r.status='published' ORDER BY r.bid_due_date NULLS LAST LIMIT 6`, O),
     q(`SELECT qt.id, qt.valid_until, qt.validity_status, v.company_name, r.id AS rfq_id, r.rfq_number FROM quotations qt
        JOIN vendors v ON v.id=qt.vendor_id JOIN rfqs r ON r.id=qt.rfq_id
-       WHERE qt.status='submitted' AND r.status IN ('published','evaluation') AND qt.valid_until IS NOT NULL AND qt.valid_until <= CURRENT_DATE + 15
-       ORDER BY qt.valid_until LIMIT 6`),
-    q("SELECT id, company_name, city, country, created_at FROM vendors WHERE status='pending' ORDER BY created_at DESC LIMIT 5"),
-    q("SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 8"),
+       WHERE r.org_id=$1 AND qt.status='submitted' AND r.status IN ('published','evaluation') AND qt.valid_until IS NOT NULL AND qt.valid_until <= CURRENT_DATE + 15
+       ORDER BY qt.valid_until LIMIT 6`, O),
+    q("SELECT id, company_name, city, country, created_at FROM vendors WHERE org_id=$1 AND status='pending' ORDER BY created_at DESC LIMIT 5", O),
+    q("SELECT * FROM audit_logs WHERE org_id=$1 ORDER BY created_at DESC LIMIT 8", O),
     q(`SELECT p.id, p.po_number, p.title, p.status, p.progress, p.expected_delivery, v.company_name FROM purchase_orders p LEFT JOIN vendors v ON v.id=p.vendor_id
-       WHERE p.status NOT IN ('commissioned','closed') ORDER BY p.expected_delivery NULLS LAST LIMIT 5`),
+       WHERE p.org_id=$1 AND p.status NOT IN ('commissioned','closed') ORDER BY p.expected_delivery NULLS LAST LIMIT 5`, O),
   ]);
   const savingsPct = kpi?.budget_base ? (100 * kpi.savings) / kpi.budget_base : null;
 

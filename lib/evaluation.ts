@@ -34,8 +34,8 @@ export async function vendorPerformance(vendorIds: number[]): Promise<Map<number
   return map;
 }
 
-export async function loadRfqBundle(rfqId: number) {
-  const rfq = await one("SELECT * FROM rfqs WHERE id=$1", [rfqId]);
+export async function loadRfqBundle(rfqId: number, orgId: number) {
+  const rfq = await one("SELECT * FROM rfqs WHERE id=$1 AND org_id=$2", [rfqId, orgId]);
   if (!rfq) return null;
   const [specs, heads, terms] = await Promise.all([
     q("SELECT * FROM rfq_specs WHERE rfq_id=$1 ORDER BY sort, id", [rfqId]),
@@ -67,8 +67,8 @@ export async function loadQuotes(rfqId: number, statuses = ["submitted", "awarde
   return { quotes, qs, qc, qtm };
 }
 
-export async function runEvaluation(rfqId: number, override?: Partial<EvalConfig>): Promise<{ bundle: NonNullable<Awaited<ReturnType<typeof loadRfqBundle>>>; result: EvalResult; quotes: any[] } | null> {
-  const bundle = await loadRfqBundle(rfqId);
+export async function runEvaluation(rfqId: number, orgId: number, override?: Partial<EvalConfig>): Promise<{ bundle: NonNullable<Awaited<ReturnType<typeof loadRfqBundle>>>; result: EvalResult; quotes: any[] } | null> {
+  const bundle = await loadRfqBundle(rfqId, orgId);
   if (!bundle) return null;
   const { quotes, qs, qc, qtm } = await loadQuotes(rfqId);
   const perf = await vendorPerformance(quotes.map((x) => x.vendor_id));

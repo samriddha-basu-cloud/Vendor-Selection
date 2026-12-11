@@ -1,11 +1,13 @@
 import { route, body, ok, orgApi, EDITORS, ApiError } from "@/lib/api";
 import { one } from "@/lib/db";
 import { audit } from "@/lib/audit";
+import { ownRfq } from "@/lib/guards";
 
 export const POST = route(async (req, ctx) => {
   const s = await orgApi(EDITORS);
   const id = Number((await ctx.params).id);
   const b = await body(req);
+  await ownRfq(s.orgId, id);
   const qt = await one("SELECT * FROM quotations WHERE id=$1 AND rfq_id=$2", [Number(b.quotation_id), id]);
   if (!qt) throw new ApiError(404, "Quotation not found");
   if (b.action === "accept") {

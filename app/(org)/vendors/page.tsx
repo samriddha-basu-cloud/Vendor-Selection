@@ -11,8 +11,8 @@ export default async function VendorsPage({ searchParams }: { searchParams: Prom
   const s = await requireOrgPage();
   const sp = await searchParams;
   const status = sp.status && STATUSES.includes(sp.status) ? sp.status : "all";
-  const params: unknown[] = [];
-  const where: string[] = [];
+  const params: unknown[] = [s.orgId];
+  const where: string[] = ["v.org_id=$1"];
   if (status !== "all") { params.push(status); where.push(`v.status=$${params.length}`); }
   if (sp.q) { params.push(`%${sp.q}%`); where.push(`(v.company_name ILIKE $${params.length} OR v.city ILIKE $${params.length} OR v.email ILIKE $${params.length})`); }
   if (sp.category) { params.push(Number(sp.category)); where.push(`v.categories @> to_jsonb($${params.length}::int)`); }
@@ -24,12 +24,12 @@ export default async function VendorsPage({ searchParams }: { searchParams: Prom
         (SELECT COALESCE(SUM(amount),0)::float FROM purchase_orders p WHERE p.vendor_id=v.id) AS po_value,
         (SELECT AVG(score)::float FROM quality_records qr WHERE qr.vendor_id=v.id) AS quality,
         (SELECT COALESCE(SUM(ncr_count),0)::int FROM quality_records qr WHERE qr.vendor_id=v.id) AS ncrs
-       FROM vendors v ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY v.status='pending' DESC, v.company_name`,
+       FROM vendors v WHERE ${where.join(" AND ")} ORDER BY v.status='pending' DESC, v.company_name`,
       params
     ),
-    q("SELECT id, name FROM equipment_categories ORDER BY name"),
+    q("SELECT id, name FROM equipment_categories WHERE org_id=$1 ORDER BY name", [s.orgId]),
   ]);
-  const certs = await getSetting<string[]>("certifications", []);
+  const certs = await getSetting<string[]>(s.orgId, "certifications", []);
   const catName = (id: number) => cats.find((c) => c.id === Number(id))?.name;
   return (
     <>
@@ -42,10 +42,10 @@ export default async function VendorsPage({ searchParams }: { searchParams: Prom
             ))}
           </div>
         </div>
-        <form className="flex gap-2">
+        <form className="flex flex-wrap gap-2">
           <input type="hidden" name="status" value={status} />
-          <select name="category" defaultValue={sp.category || ""} className="input w-44"><option value="">All categories</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
-          <input name="q" defaultValue={sp.q || ""} placeholder="Search vendors" className="input w-44" />
+          <select name="category" defaultValue={sp.category || ""} className="input w-full sm:w-44"><option value="">All categories</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+          <input name="q" defaultValue={sp.q || ""} placeholder="Search vendors" className="input w-full sm:w-44" />
           <button className="btn-secondary">Filter</button>
         </form>
       </div>

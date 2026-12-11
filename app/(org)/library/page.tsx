@@ -7,8 +7,8 @@ import { TERM_CATEGORIES, TERM_TYPE_LABELS } from "@/lib/format";
 export default async function LibraryPage() {
   const s = await requireOrgPage();
   const [terms, heads] = await Promise.all([
-    q("SELECT * FROM term_templates ORDER BY CASE category WHEN 'general' THEN 1 WHEN 'commercial' THEN 2 WHEN 'legal' THEN 3 ELSE 4 END, sort, id"),
-    q("SELECT * FROM cost_head_templates ORDER BY sort, id"),
+    q("SELECT * FROM term_templates WHERE org_id=$1 ORDER BY CASE category WHEN 'general' THEN 1 WHEN 'commercial' THEN 2 WHEN 'legal' THEN 3 ELSE 4 END, sort, id", [s.orgId]),
+    q("SELECT * FROM cost_head_templates WHERE org_id=$1 ORDER BY sort, id", [s.orgId]),
   ]);
   const editable = can.edit(s.role);
   const total = heads.reduce((a, h) => a + Number(h.default_weight), 0);

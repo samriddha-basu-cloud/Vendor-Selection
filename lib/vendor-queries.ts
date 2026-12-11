@@ -9,7 +9,7 @@ export function vendorRfqs(vendorId: number) {
      JOIN vendors v ON v.id=$1
      LEFT JOIN rfq_vendors rv ON rv.rfq_id=r.id AND rv.vendor_id=v.id
      LEFT JOIN quotations qt ON qt.rfq_id=r.id AND qt.vendor_id=v.id
-     WHERE r.status NOT IN ('draft')
+     WHERE r.status NOT IN ('draft') AND r.org_id = v.org_id
        AND (rv.vendor_id IS NOT NULL OR (r.visibility='open' AND v.status='approved' AND r.status='published' AND v.categories @> to_jsonb(r.category_id)))
      ORDER BY CASE WHEN r.status='published' THEN 0 ELSE 1 END, r.bid_due_date NULLS LAST`,
     [vendorId]

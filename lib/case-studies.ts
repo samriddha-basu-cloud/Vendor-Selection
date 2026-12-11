@@ -25,7 +25,7 @@ export const CASE_STUDIES: Record<string, CaseNarrative> = {
     challenge: [
       "Sour crude service (NACE MR0103) with tight design-pressure and duty requirements on both shell and tube side.",
       "Bids ranged from a low-cost local fabricator to a premium Middle-East supplier, with different cost structures, warranties and validity periods.",
-      "The two strongest bids ended up less than one point apart, and procurement needed a rule-based, auditable way to break the tie.",
+      "The two strongest bids ended up less than two points apart, and procurement needed a rule-based, auditable way to break the tie.",
     ],
     objectives: ["Full compliance with API 660 / TEMA R / ASME VIII", "Delivery inside the turnaround window", "Lowest total landed P2P cost", "No weakening of liability and LD protection"],
     demonstrates: [
@@ -34,7 +34,7 @@ export const CASE_STUDIES: Record<string, CaseNarrative> = {
       { t: "Mandatory disqualification", d: "Narmada's offer fell below the required duty and design pressures, so it was disqualified automatically." },
       { t: "Technical cut-off", d: "Deccan scored below the 75-point technical threshold and was not ranked commercially (two-envelope practice)." },
       { t: "Price loading", d: "Gulf Thermal left spares unpriced, so that head was loaded at the highest competing price. Legal deviations added loading %." },
-      { t: "Tie band + tie-breaker", d: "Konkan scored 0.6 points above Godavari, inside the 2-point tie band. The technical tie-breaker put Godavari first." },
+      { t: "Tie band + tie-breaker", d: "Konkan scored slightly above Godavari, but inside the 2-point tie band. The technical tie-breaker put Godavari first." },
       { t: "Validity negotiation", d: "Konkan proposed 60 days; the buyer countered with 75 days and the vendor accepted. Gulf's 120-day proposal is still pending." },
       { t: "Revision / BAFO", d: "Godavari submitted a best-and-final offer (R2) that brought its price down by about 6%." },
       { t: "Evaluator override", d: "A heavier tube gauge was accepted by process engineering. The override is recorded with its reason in the audit trail." },
